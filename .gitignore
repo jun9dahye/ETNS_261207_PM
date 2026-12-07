@@ -16,3 +16,7 @@ paylaw_radar/storage/docs/
 *.db
 *.db-shm
 *.db-wal
+paylaw_radar/storage/exports/
+paylaw_radar/storage/uploads/
+paylaw_radar/storage/attachments/
+paylaw_radar/supabase/.temp/
