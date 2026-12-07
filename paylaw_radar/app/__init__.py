@@ -14,7 +14,7 @@ from .utils import won, can_edit, can_review  # noqa: E402
 
 
 def create_app(config_class=Config):
-    app = Flask(__name__, instance_relative_config=True)
+    app = Flask(__name__, instance_relative_config=True, instance_path=config_class.INSTANCE_DIR)
     app.config.from_object(config_class)
     os.makedirs(app.instance_path, exist_ok=True)
     for sub in ("docs", "uploads", "exports", "samples", "attachments"):
@@ -57,6 +57,10 @@ def create_app(config_class=Config):
 
     with app.app_context():
         db.create_all()
+        if app.config.get("AUTO_SEED") and not models.User.query.first():
+            from .seed import seed_base, seed_demo
+            seed_base()
+            seed_demo(app)
 
     from .seed import register_cli
     register_cli(app)
