@@ -1,3 +1,4 @@
+import sqlite3
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFProtect
@@ -13,7 +14,9 @@ csrf = CSRFProtect()
 
 @event.listens_for(Engine, "connect")
 def _sqlite_pragmas(dbapi_conn, _):
-    # SQLite: WAL 모드 + 외래키 강제
+    # SQLite: WAL 모드 + 외래키 강제 (Postgres 연결에서는 실행하지 않음)
+    if not isinstance(dbapi_conn, sqlite3.Connection):
+        return
     try:
         cur = dbapi_conn.cursor()
         cur.execute("PRAGMA foreign_keys=ON")

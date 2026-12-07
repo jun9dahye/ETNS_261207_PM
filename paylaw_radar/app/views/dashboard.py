@@ -45,7 +45,7 @@ def dashboard_data():
         months.insert(0, d.strftime("%Y-%m"))
         d = (d - timedelta(days=1)).replace(day=1)
     trend = defaultdict(Counter)
-    for lc in LawChange.query.filter(LawChange.collected_at >= months[0] + "-01"):
+    for lc in LawChange.query.filter(LawChange.collected_at >= date.fromisoformat(months[0] + "-01")):
         a = lc.latest_analysis
         m = lc.collected_at.strftime("%Y-%m")
         for c in (a.categories if a else ["ETC"]):
