@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}{{ sim.name }}{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('simulations.index') }}">시뮬레이션</a> › <a href="{{ url_for('clients.detail', cid=sim.client_id) }}">{{ sim.client.name }}</a> › {{ sim.name }}</nav>
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div><h4 class="mb-1">{{ sim.name }}</h4>
+  <div class="small-muted">기준월 {{ sim.snapshot.base_month }} · {{ s.before_date }} → {{ s.after_date }} · {{ {'raise_base':'최저임금 미달 시 기본급 인상','none':'조정 없음'}.get(s.strategy, '') }} · 엔진 v{{ sim.engine_version }} · {{ sim.created_at.strftime('%Y-%m-%d %H:%M') }}</div></div>
+  <div class="d-flex gap-1">
+    {% if sim.status == 'DONE' %}<a href="{{ url_for('simulations.export', sid=sim.id) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel"></i> 엑셀</a>{% endif %}
+    {% if can_edit() %}
+    <a href="{{ url_for('documents.new', client_id=sim.client_id, simulation_id=sim.id) }}" class="btn btn-sm btn-outline-primary">보고서 생성</a>
+    <form method="post" action="{{ url_for('simulations.rerun', sid=sim.id) }}">{{ csrf() }}<button class="btn btn-sm btn-outline-secondary">재계산</button></form>
+    <form method="post" action="{{ url_for('simulations.delete', sid=sim.id) }}" onsubmit="return confirm('삭제할까요?')">{{ csrf() }}<button class="btn btn-sm btn-outline-danger">삭제</button></form>
+    {% endif %}
+  </div>
+</div>
+{% if sim.status != 'DONE' %}
+<div class="alert alert-danger">상태: {{ sim.status }} {{ sim.error_message or '' }}</div>
+{% else %}
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card kpi p-3"><div class="lbl">월 인건비 증감</div><div class="num {{ 'plus' if s.diff_cost|float > 0 else 'minus' if s.diff_cost|float < 0 }}">{{ s.diff_cost|won }}원</div><div class="small-muted">{{ s.diff_pct }}%</div></div></div>
+  <div class="col-md-3"><div class="card kpi p-3"><div class="lbl">연간 인건비 증감</div><div class="num">{{ s.diff_cost_annual|won }}원</div></div></div>
+  <div class="col-md-3"><div class="card kpi p-3"><div class="lbl">최저임금 미달 (변경 기준)</div><div class="num text-danger">{{ s.adjusted_count if s.strategy == 'raise_base' else s.violations_after }}명</div><div class="small-muted">{{ '기본급 조정 대상' if s.strategy == 'raise_base' else '미조정 상태' }} · 현행 기준 미달 {{ s.violations_before }}명</div></div></div>
+  <div class="col-md-3"><div class="card kpi p-3"><div class="lbl">대상 인원</div><div class="num">{{ s.headcount }}명</div></div></div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-xl-5"><div class="card h-100"><div class="card-header">항목별 전/후 (월)</div>
+    <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>항목</th><th class="num">변경 전</th><th class="num">변경 후</th><th class="num">증감</th></tr></thead><tbody>
+    {% for k, label in keys %}{% set d = s.after[k]|float - s.before[k]|float %}
+      <tr class="{{ 'fw-semibold table-light' if k in ('gross','employer_cost','net_pay') }}"><td>{{ label }}</td><td class="num">{{ s.before[k]|won }}</td><td class="num">{{ s.after[k]|won }}</td>
+      <td class="num {{ 'plus' if d > 0 else 'minus' if d < 0 }}">{{ d|won }}</td></tr>{% endfor %}
+    </tbody></table></div></div></div>
+  <div class="col-xl-7"><div class="card mb-3"><div class="card-header">부서별 월 인건비 증감</div><div class="card-body"><canvas id="dept" height="120"></canvas></div></div>
+    <div class="card"><div class="card-header">변경된 파라미터</div><table class="table table-sm mb-0"><thead><tr><th>항목</th><th class="num">변경 전</th><th class="num">변경 후</th></tr></thead><tbody>
+    {% for k, v in s.params_after.items() if v != s.params_before.get(k) %}<tr><td>{{ M.PARAM_CODES.get(k, (k,))[0] }}</td><td class="num">{{ s.params_before.get(k) }}</td><td class="num fw-semibold">{{ v }}</td></tr>
+    {% else %}<tr><td colspan="3" class="text-muted">변경된 파라미터 없음</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+</div>
+<div class="card"><div class="card-header d-flex justify-content-between"><span>직원별 상세 (증감 큰 순)</span>
+  <input id="q" class="form-control form-control-sm w-auto" placeholder="사번/부서 필터"></div>
+<div class="table-responsive" style="max-height:520px"><table class="table table-sm small mb-0" id="emp">
+<thead class="sticky-top"><tr><th>사번</th><th>부서</th><th>직급</th><th class="num">시급환산 전</th><th class="num">시급환산 후</th><th class="num">기본급 조정</th>
+<th class="num">총지급 전</th><th class="num">총지급 후</th><th class="num">실지급 후</th><th class="num">인건비 전</th><th class="num">인건비 후</th><th class="num">증감</th></tr></thead>
+<tbody>{% for r in results %}{% set b, a = r.before_json, r.after_json %}
+<tr class="{{ 'table-danger' if b.min_wage_violation }}"><td>{{ r.emp_key }}</td><td>{{ r.department or '' }}</td><td>{{ r.job_grade or '' }}</td>
+<td class="num">{{ '{:,.0f}'.format(b.hourly_min|float) }}</td><td class="num">{{ '{:,.0f}'.format(a.hourly_min|float) }}</td><td class="num">{{ a.min_wage_adjust|won }}</td>
+<td class="num">{{ b.gross|won }}</td><td class="num">{{ a.gross|won }}</td><td class="num">{{ a.net_pay|won }}</td><td class="num">{{ b.employer_cost|won }}</td><td class="num">{{ a.employer_cost|won }}</td>
+<td class="num {{ 'plus' if r.diff_total|float > 0 }}">{{ r.diff_total|won }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="card-footer small-muted">빨간 행: 현행 기준 최저임금 미달. 근로소득세는 간이세액표 근사치입니다.</div></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if sim.status == 'DONE' %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const dept = {{ s.by_department|tojson }};
+const labels = Object.keys(dept);
+new Chart(document.getElementById('dept'), { type: 'bar',
+  data: { labels, datasets: [{ label: '월 인건비 증감(원)', data: labels.map(k => Number(dept[k].diff)), backgroundColor: '#2a6fdb' }] },
+  options: { plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v.toLocaleString() } } } } });
+document.getElementById('q').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  document.querySelectorAll('#emp tbody tr').forEach(tr => tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none');
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import impact_badge, law_status, cats, dday, csrf with context %}
+{% block title %}{{ lc.law_name }}{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('laws.index') }}">법령 개정</a> › {{ lc.id }}</nav>
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h4 class="mb-1">{{ lc.law_name }} {{ law_status(lc.status) }}</h4>
+    <div class="text-muted">{{ lc.title }}</div>
+    <div class="small-muted mt-1">구분 {{ lc.change_type or '-' }} · 공포 {{ lc.promulgation_date or '-' }} {% if lc.promulgation_no %}(제{{ lc.promulgation_no }}호){% endif %} · 시행 {{ lc.effective_date or '-' }} {{ dday(lc.effective_date) }}
+      {% if lc.source_url %} · <a href="{{ lc.source_url }}" target="_blank" rel="noopener">원문 링크 <i class="bi bi-box-arrow-up-right"></i></a>{% endif %}</div>
+  </div>
+  {% if current_user.role != 'VIEWER' %}
+  <div class="d-flex gap-1">
+    <form method="post" action="{{ url_for('laws.analyze', lid=lc.id) }}">{{ csrf() }}<button class="btn btn-sm btn-outline-primary"><i class="bi bi-cpu"></i> {{ 'AI 재분석' if ai_enabled else '재분석' }}</button></form>
+    {% if ai_enabled %}<form method="post" action="{{ url_for('laws.analyze', lid=lc.id) }}">{{ csrf() }}<input type="hidden" name="rule" value="1"><button class="btn btn-sm btn-outline-secondary">규칙 기반 분석</button></form>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-5">
+    <div class="card mb-3"><div class="card-header">원문</div>
+      <div class="card-body prewrap small" style="max-height:420px; overflow:auto">{{ lc.raw_text or '(본문 없음)' }}</div></div>
+    {% if lc.diff_text %}
+    <div class="card mb-3"><div class="card-header">개정문 / 신구조문</div>
+      <div class="card-body prewrap small" style="max-height:300px; overflow:auto">{{ lc.diff_text }}</div></div>
+    {% endif %}
+  </div>
+
+  <div class="col-xl-7">
+  {% if a %}
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between">
+        <span>분석 결과 v{{ a.version }} {{ impact_badge(a.impact_level) }}</span>
+        <span class="small-muted">{{ a.model_name }} · 프롬프트 {{ a.prompt_version }} · 신뢰도 {{ '%.0f'|format((a.confidence or 0) * 100) }}% · {{ a.created_at.strftime('%Y-%m-%d %H:%M') }}
+          · 검토: <b>{{ {'PENDING':'대기','APPROVED':'승인','MODIFIED':'수정승인','REJECTED':'반려'}.get(a.review_status) }}</b>
+          {% if a.reviewer %}({{ a.reviewer.name }} {{ a.reviewed_at.strftime('%m-%d %H:%M') }}){% endif %}</span>
+      </div>
+      <div class="card-body">
+        <div class="mb-2">{{ cats(a.categories) }}</div>
+        <p class="prewrap">{{ a.summary }}</p>
+        {% if a.impact_reason %}<div class="alert alert-light border small prewrap py-2">영향도 근거: {{ a.impact_reason }}</div>{% endif %}
+        {% if a.before_after %}
+        <h6>변경 전/후</h6>
+        <table class="table table-sm table-bordered small"><thead><tr><th>조문</th><th>변경 전</th><th>변경 후</th></tr></thead><tbody>
+        {% for b in a.before_after %}<tr><td>{{ b.article }}</td><td>{{ b.before }}</td><td>{{ b.after }}</td></tr>{% endfor %}</tbody></table>
+        {% endif %}
+        <h6>정량 파라미터</h6>
+        {% if a.parameters %}
+        <table class="table table-sm table-bordered small"><thead><tr><th>항목</th><th>변경 전</th><th>변경 후</th><th>시행일</th></tr></thead><tbody>
+        {% for p in a.parameters %}<tr><td>{{ M.PARAM_CODES.get(p.code, (p.code,))[0] }} <code>{{ p.code }}</code></td><td>{{ p.old or '-' }}</td><td class="fw-semibold">{{ p.new }}</td><td>{{ p.effective_date or '-' }}</td></tr>{% endfor %}
+        </tbody></table>
+        {% else %}<p class="small text-muted">추출된 수치 없음</p>{% endif %}
+        <h6>적용 조건</h6><pre class="small bg-light p-2 rounded">{{ a.conditions|tojson(indent=1) }}</pre>
+        <h6>근거 조문</h6>
+        <ul class="small">{% for c in a.citations %}<li><b>{{ c.article }}</b> {{ c.quote }}</li>{% else %}<li class="text-muted">없음</li>{% endfor %}</ul>
+        {% if a.review_note %}<div class="small"><b>검토 의견:</b> {{ a.review_note }}</div>{% endif %}
+      </div>
+    </div>
+
+    {% if can_review() %}
+    <div class="card mb-3 border-primary">
+      <div class="card-header">검토 · 승인 <span class="small-muted">승인하면 파라미터가 법정 파라미터에 반영되고, 모든 고객사 영향 분석이 실행됩니다.</span></div>
+      <form method="post" action="{{ url_for('laws.review', aid=a.id) }}" class="card-body">{{ csrf() }}
+        <div class="mb-2"><label class="form-label">요약</label><textarea name="summary" rows="4" class="form-control form-control-sm">{{ a.summary }}</textarea></div>
+        <div class="mb-2"><label class="form-label">분류</label><div>
+          {% for k, v in M.CATEGORIES.items() %}<label class="form-check form-check-inline small"><input class="form-check-input" type="checkbox" name="categories" value="{{ k }}" {{ 'checked' if k in (a.categories or []) }}> {{ v }}</label>{% endfor %}
+        </div></div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-3"><label class="form-label">영향도</label><select name="impact_level" class="form-select form-select-sm">
+            {% for k in ['HIGH','MEDIUM','LOW'] %}<option value="{{ k }}" {{ 'selected' if a.impact_level == k }}>{{ M.IMPACT_LABELS[k] }}</option>{% endfor %}</select></div>
+          <div class="col-md-3"><label class="form-label">시행일</label><input type="date" name="effective_date" value="{{ a.effective_date or '' }}" class="form-control form-control-sm"></div>
+          <div class="col-md-6"><label class="form-label">영향도 근거</label><input name="impact_reason" value="{{ a.impact_reason or '' }}" class="form-control form-control-sm"></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-7"><label class="form-label">파라미터 (JSON) <span class="small-muted">코드: {{ M.PARAM_CODES.keys()|join(', ') }}</span></label>
+            <textarea name="parameters" rows="6" class="form-control code">{{ (a.parameters or [])|tojson(indent=1) }}</textarea></div>
+          <div class="col-md-5"><label class="form-label">적용 조건 (JSON)</label>
+            <textarea name="conditions" rows="6" class="form-control code">{{ (a.conditions or {})|tojson(indent=1) }}</textarea>
+            <div class="small-muted">min_employee_count, max_employee_count, industries(KSIC 접두어), required_actions</div></div>
+        </div>
+        <div class="mb-2"><label class="form-label">검토 의견</label><input name="review_note" class="form-control form-control-sm" value="{{ a.review_note or '' }}"></div>
+        <button name="decision" value="approve" class="btn btn-success btn-sm"><i class="bi bi-check2-circle"></i> 승인 (수정 내용 포함)</button>
+        <button name="decision" value="reject" class="btn btn-outline-dark btn-sm" onclick="return confirm('해당 없음으로 처리할까요?')">해당 없음(반려)</button>
+      </form>
+    </div>
+    {% endif %}
+  {% else %}
+    <div class="alert alert-warning">아직 분석 결과가 없습니다. '재분석'을 눌러 실행하세요.</div>
+  {% endif %}
+
+  {% if impacts %}
+    <div class="card mb-3"><div class="card-header">고객사 영향 ({{ impacts|length }}곳)</div>
+      <table class="table table-sm mb-0"><thead><tr><th>고객사</th><th>적용</th><th>영향도</th><th>영향 인원</th><th>기한</th></tr></thead><tbody>
+      {% for ia in impacts|sort(attribute='impact_level') %}
+        <tr><td><a href="{{ url_for('impacts.detail', iid=ia.id) }}">{{ ia.client.name }}</a></td>
+          <td>{{ {'APPLICABLE':'해당','NOT_APPLICABLE':'비해당','NEEDS_REVIEW':'판단필요'}.get(ia.applicability) }}</td>
+          <td>{{ impact_badge(ia.impact_level) }}</td><td>{{ ia.affected_count }} / {{ ia.total_count }}</td><td>{{ ia.due_date or '-' }}</td></tr>
+      {% endfor %}</tbody></table></div>
+  {% endif %}
+
+  {% if lc.analyses|length > 1 %}
+    <div class="card"><div class="card-header">분석 이력</div>
+      <ul class="list-group list-group-flush small">{% for x in lc.analyses %}
+        <li class="list-group-item">v{{ x.version }} · {{ x.model_name }} · {{ x.created_at.strftime('%Y-%m-%d %H:%M') }} · {{ x.review_status }} · {{ M.IMPACT_LABELS.get(x.impact_level) }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  </div>
+</div>
+{% endblock %}

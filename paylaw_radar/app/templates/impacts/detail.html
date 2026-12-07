@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import impact_badge, cats, dday, csrf, action_status with context %}
+{% block title %}영향 분석 - {{ ia.client.name }}{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('impacts.matrix') }}">영향 분석</a> › <a href="{{ url_for('clients.detail', cid=ia.client_id) }}">{{ ia.client.name }}</a> › {{ lc.law_name }}</nav>
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div><h4 class="mb-1">{{ ia.client.name }} × {{ lc.law_name }} {{ impact_badge(ia.impact_level) }}</h4>
+  <div class="small-muted">시행 {{ a.effective_date or '-' }} {{ dday(a.effective_date) }} · {{ cats(a.categories) }} · 갱신 {{ ia.updated_at.strftime('%Y-%m-%d %H:%M') if ia.updated_at else '' }}
+  {% if ia.is_stale %}<span class="badge text-bg-warning">재분석 필요</span>{% endif %}</div></div>
+  {% if can_edit() %}
+  <div class="d-flex gap-1">
+    <form method="post" action="{{ url_for('impacts.rerun', iid=ia.id) }}">{{ csrf() }}<button class="btn btn-sm btn-outline-primary">재분석{{ ' (AI 의견 포함)' if ai_enabled }}</button></form>
+    <a href="{{ url_for('simulations.new', client_id=ia.client_id, analysis_id=a.id) }}" class="btn btn-sm btn-outline-primary">시뮬레이션</a>
+    <a href="{{ url_for('documents.new', client_id=ia.client_id, analysis_id=a.id) }}" class="btn btn-sm btn-outline-primary">문서 생성</a>
+  </div>{% endif %}
+</div>
+<div class="row g-3">
+<div class="col-xl-7">
+  <div class="card mb-3"><div class="card-body">
+    <table class="table table-sm mb-3">
+      <tr><th style="width:150px">적용 여부</th><td>{{ {'APPLICABLE':'해당','NOT_APPLICABLE':'비해당','NEEDS_REVIEW':'판단 필요'}.get(ia.applicability) }}</td></tr>
+      <tr><th>영향도</th><td>{{ impact_badge(ia.impact_level) }}</td></tr>
+      <tr><th>영향 인원</th><td><b>{{ ia.affected_count }}</b>명 / 전체 {{ ia.total_count }}명</td></tr>
+      <tr><th>관련 임금 항목</th><td>{{ (ia.affected_items or [])|join(', ') or '-' }}</td></tr>
+      <tr><th>조치 기한</th><td>{{ ia.due_date or '-' }}</td></tr>
+    </table>
+    <h6>판단 근거</h6><ul>{% for r in ia.reasons or [] %}<li>{{ r }}</li>{% endfor %}</ul>
+    <h6>필요 조치</h6><ul>{% for r in ia.required_actions or [] %}<li>{{ r }}</li>{% else %}<li class="text-muted">없음</li>{% endfor %}</ul>
+    {% if ia.ai_comment %}<h6>AI 의견</h6><div class="alert alert-light border prewrap small">{{ ia.ai_comment }}</div>{% endif %}
+    {% if ia.override_reason %}<div class="alert alert-info small mb-0"><b>수동 수정 사유:</b> {{ ia.override_reason }}</div>{% endif %}
+  </div></div>
+  <div class="card"><div class="card-header">개정 요약</div><div class="card-body prewrap small">{{ a.summary }}</div></div>
+</div>
+<div class="col-xl-5">
+  {% if can_edit() %}
+  <div class="card mb-3"><div class="card-header">판단 수정</div>
+  <form method="post" action="{{ url_for('impacts.edit', iid=ia.id) }}" class="card-body">{{ csrf() }}
+    <div class="row g-2">
+      <div class="col-6"><label class="form-label small">적용 여부</label><select name="applicability" class="form-select form-select-sm">
+        {% for k, v in [('APPLICABLE','해당'),('NOT_APPLICABLE','비해당'),('NEEDS_REVIEW','판단 필요')] %}<option value="{{ k }}" {{ 'selected' if ia.applicability == k }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="col-6"><label class="form-label small">영향도</label><select name="impact_level" class="form-select form-select-sm">
+        {% for k in ['HIGH','MEDIUM','LOW','NONE'] %}<option value="{{ k }}" {{ 'selected' if ia.impact_level == k }}>{{ M.IMPACT_LABELS[k] }}</option>{% endfor %}</select></div>
+      <div class="col-6"><label class="form-label small">영향 인원</label><input type="number" min="0" name="affected_count" value="{{ ia.affected_count }}" class="form-control form-control-sm"></div>
+      <div class="col-6"><label class="form-label small">조치 기한</label><input type="date" name="due_date" value="{{ ia.due_date or '' }}" class="form-control form-control-sm"></div>
+      <div class="col-12"><label class="form-label small">필요 조치 (한 줄에 하나, 새 항목은 조치 초안으로 생성)</label><textarea name="required_actions" rows="4" class="form-control form-control-sm">{{ (ia.required_actions or [])|join('\n') }}</textarea></div>
+      <div class="col-12"><label class="form-label small">수정 사유 *</label><input name="override_reason" class="form-control form-control-sm" required></div>
+    </div>
+    <button class="btn btn-sm btn-primary mt-2">저장</button>
+  </form></div>
+  {% endif %}
+  <div class="card"><div class="card-header">연결된 조치</div><ul class="list-group list-group-flush">
+  {% for act in M.ActionItem.query.filter_by(impact_assessment_id=ia.id).all() %}
+    <li class="list-group-item d-flex justify-content-between"><a href="{{ url_for('actions.detail', aid=act.id) }}">{{ act.title }}</a>{{ action_status(act.status) }}</li>
+  {% else %}<li class="list-group-item text-muted">없음</li>{% endfor %}</ul></div>
+</div>
+</div>
+{% endblock %}

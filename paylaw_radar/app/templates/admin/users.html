@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}사용자 관리{% endblock %}
+{% block content %}
+<h4>사용자 관리</h4>
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>이메일</th><th>이름</th><th>역할</th><th>활성</th><th>새 비밀번호</th><th>담당 고객사</th><th></th></tr></thead><tbody>
+{% for u in users %}{% set fid = 'u%d'|format(u.id) %}
+<tr>
+  <td><input form="{{ fid }}" name="email" value="{{ u.email }}" class="form-control form-control-sm"></td>
+  <td><input form="{{ fid }}" name="name" value="{{ u.name }}" class="form-control form-control-sm"></td>
+  <td><select form="{{ fid }}" name="role" class="form-select form-select-sm">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ M.ROLE_LABELS[r] }}</option>{% endfor %}</select></td>
+  <td><input form="{{ fid }}" type="checkbox" name="active" class="form-check-input" {{ 'checked' if u.active }}></td>
+  <td><input form="{{ fid }}" type="password" name="password" class="form-control form-control-sm" placeholder="변경 시 입력" autocomplete="new-password"></td>
+  <td class="small">{{ u.clients|map(attribute='name')|join(', ') }}</td>
+  <td><button form="{{ fid }}" class="btn btn-sm btn-outline-primary py-0">저장</button></td>
+</tr>{% endfor %}</tbody></table></div></div>
+{% for u in users %}<form id="u{{ u.id }}" method="post">{{ csrf() }}<input type="hidden" name="id" value="{{ u.id }}"></form>{% endfor %}
+<div class="card p-3"><h6>사용자 추가</h6>
+<form method="post" class="row g-2">{{ csrf() }}
+  <div class="col-md-3"><input name="email" type="email" class="form-control form-control-sm" placeholder="이메일" required></div>
+  <div class="col-md-2"><input name="name" class="form-control form-control-sm" placeholder="이름" required></div>
+  <div class="col-md-2"><select name="role" class="form-select form-select-sm">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == 'CONSULTANT' }}>{{ M.ROLE_LABELS[r] }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><input name="password" type="password" class="form-control form-control-sm" placeholder="비밀번호(8자 이상)" minlength="8" required autocomplete="new-password"></div>
+  <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">추가</button></div>
+</form>
+<p class="small text-muted mt-2 mb-0">고객사 담당 배정은 고객사 '기본정보 수정' 화면에서 합니다.</p></div>
+{% endblock %}

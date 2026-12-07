@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import doc_status with context %}
+{% block title %}문서{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h4 class="m-0">대응 문서</h4>
+  {% if can_edit() %}<a href="{{ url_for('documents.new') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus"></i> 문서 생성</a>{% endif %}
+</div>
+<form class="row g-2 mb-3">
+  <div class="col-md-3"><select name="client_id" class="form-select form-select-sm"><option value="">전체 고객사</option>
+    {% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if f.client_id == c.id|string }}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select name="status" class="form-select form-select-sm"><option value="">전체 상태</option>
+    {% for k, v in M.DOC_STATUS_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if f.status == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="col-md-1"><button class="btn btn-sm btn-outline-primary w-100">검색</button></div>
+</form>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>제목</th><th>고객사</th><th>유형</th><th>상태</th><th>버전</th><th>파일</th><th>수정</th></tr></thead>
+<tbody>{% for d in docs %}
+<tr><td><a href="{{ url_for('documents.detail', did=d.id) }}">{{ d.title }}</a></td><td>{{ d.client.name }}</td><td>{{ d.template.name if d.template else '' }}</td>
+<td>{{ doc_status(d.status) }}</td><td>v{{ d.version }}</td>
+<td>{% if d.file_docx %}<a href="{{ url_for('documents.download', did=d.id, kind='docx') }}" title="Word"><i class="bi bi-file-earmark-word"></i></a>{% endif %}
+    {% if d.file_xlsx %}<a href="{{ url_for('documents.download', did=d.id, kind='xlsx') }}" title="Excel"><i class="bi bi-file-earmark-excel text-success"></i></a>{% endif %}
+    <a href="{{ url_for('documents.print_view', did=d.id) }}" target="_blank" title="인쇄/PDF"><i class="bi bi-file-earmark-pdf text-danger"></i></a></td>
+<td class="small-muted">{{ d.updated_at.strftime('%Y-%m-%d %H:%M') if d.updated_at else '' }}</td></tr>
+{% else %}<tr><td colspan="7" class="text-muted p-3">문서가 없습니다.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

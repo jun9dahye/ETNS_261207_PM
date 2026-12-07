@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}수집원 관리{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h4 class="m-0">수집원 관리</h4>
+  <form method="post" action="{{ url_for('laws.run_sources') }}">{{ csrf() }}<button class="btn btn-sm btn-primary"><i class="bi bi-arrow-repeat"></i> 전체 수집 실행</button></form>
+</div>
+<p class="small text-muted">정기 수집: 매일 {{ config.COLLECT_HOUR }}시 (APScheduler) · 국가법령정보센터 인증키(LAW_GO_KR_OC): {{ '설정됨' if config.LAW_GO_KR_OC else '미설정 — .env에 입력해야 LAW_API 수집이 동작합니다' }}</p>
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0">
+  <thead><tr><th>#</th><th>이름</th><th>유형</th><th>검색어/키워드</th><th>엔드포인트</th><th>최근 실행</th><th>연속실패</th><th>상태</th><th></th></tr></thead>
+  <tbody>
+  {% for s in sources %}
+  <tr class="{{ '' if s.is_active else 'text-muted' }}">
+    <td>{{ s.id }}</td><td>{{ s.name }}</td><td>{{ s.source_type }}</td><td>{{ s.search_query or '' }}</td>
+    <td class="small text-truncate" style="max-width:240px">{{ s.endpoint or '(기본)' }}</td>
+    <td class="small">{{ s.last_run_at.strftime('%m-%d %H:%M') if s.last_run_at else '-' }}</td>
+    <td>{% if s.fail_streak %}<span class="badge text-bg-danger">{{ s.fail_streak }}</span>{% else %}0{% endif %}</td>
+    <td>{{ '활성' if s.is_active else '비활성' }}</td>
+    <td class="text-nowrap">
+      <form method="post" action="{{ url_for('laws.run_sources') }}" class="d-inline">{{ csrf() }}<input type="hidden" name="source_id" value="{{ s.id }}"><button class="btn btn-xs btn-sm btn-outline-primary py-0">실행</button></form>
+      <form method="post" action="{{ url_for('laws.toggle_source', sid=s.id) }}" class="d-inline">{{ csrf() }}<button class="btn btn-sm btn-outline-secondary py-0">{{ '끄기' if s.is_active else '켜기' }}</button></form>
+      <form method="post" action="{{ url_for('laws.delete_source', sid=s.id) }}" class="d-inline" onsubmit="return confirm('삭제할까요?')">{{ csrf() }}<button class="btn btn-sm btn-outline-danger py-0">삭제</button></form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div></div>
+
+<div class="card mb-3"><div class="card-header">수집원 추가</div>
+<form method="post" class="card-body row g-2">{{ csrf() }}
+  <div class="col-md-3"><input name="name" class="form-control form-control-sm" placeholder="이름 (예: 국가법령정보센터-근로기준법)" required></div>
+  <div class="col-md-2"><select name="source_type" class="form-select form-select-sm"><option value="LAW_API">LAW_API (법령정보센터)</option><option value="RSS">RSS</option></select></div>
+  <div class="col-md-2"><input name="query" class="form-control form-control-sm" placeholder="법령명 / RSS 키워드(쉼표)"></div>
+  <div class="col-md-4"><input name="endpoint" class="form-control form-control-sm" placeholder="RSS URL (LAW_API는 비워두기)"></div>
+  <div class="col-md-1"><button class="btn btn-sm btn-primary w-100">추가</button></div>
+</form></div>
+
+<div class="card"><div class="card-header">수집 실행 이력 (최근 50건)</div>
+<div class="table-responsive"><table class="table table-sm mb-0">
+  <thead><tr><th>시작</th><th>수집원</th><th>결과</th><th>신규</th><th>오류</th></tr></thead><tbody>
+  {% for r in runs %}<tr><td class="small">{{ r.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ r.source.name if r.source else '-' }}</td>
+    <td><span class="badge text-bg-{{ 'success' if r.status == 'SUCCESS' else 'danger' }}">{{ r.status }}</span></td><td>{{ r.new_count }}</td>
+    <td class="small text-danger">{{ r.error_message or '' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="text-muted">실행 이력이 없습니다.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

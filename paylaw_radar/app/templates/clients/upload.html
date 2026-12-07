@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}급여 데이터 업로드{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('clients.detail', cid=c.id) }}">{{ c.name }}</a> › 급여 데이터 업로드</nav>
+<h4>급여 데이터 업로드</h4>
+<div class="row"><div class="col-lg-6">
+<form method="post" enctype="multipart/form-data" class="card p-3">{{ csrf() }}
+  <div class="mb-2"><label class="form-label">파일 (xlsx / csv, 20MB 이하)</label><input type="file" name="file" accept=".xlsx,.xlsm,.csv" class="form-control" required></div>
+  <button class="btn btn-primary">다음: 컬럼 매핑</button>
+</form>
+</div><div class="col-lg-6">
+<div class="alert alert-light border small">
+  <b>안내</b>
+  <ul class="mb-0">
+    <li>첫 행은 컬럼명이어야 합니다. 1행 1직원.</li>
+    <li>직원은 <b>사번(또는 가명 ID)</b>으로만 식별합니다. 이름·주민번호·계좌·연락처는 올리지 마세요. (주민번호 패턴이 감지되면 업로드를 거부합니다)</li>
+    <li>임금 항목 컬럼은 '임금 항목' 탭에 등록된 항목과 매핑합니다.</li>
+    <li>같은 기준월로 다시 올리면 기존 데이터를 덮어씁니다.</li>
+    <li>예시 파일: <code>storage/samples/sample_payroll.xlsx</code> (seed 실행 시 생성)</li>
+  </ul>
+</div>
+</div></div>
+{% endblock %}

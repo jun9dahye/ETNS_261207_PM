@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}규정 추출 결과{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('clients.detail', cid=c.id, tab='rule') }}">{{ c.name }}</a> › AI 규정 추출 결과</nav>
+<h4>AI 추출 결과 확인</h4>
+<p class="text-muted small">아래 내용을 확인하고 필요하면 JSON을 직접 고친 뒤 반영하세요. 기존 임금 항목과 코드가 같은 항목은 건너뜁니다.</p>
+<form method="post" action="{{ url_for('clients.apply_extract', cid=c.id) }}">{{ csrf() }}
+  <textarea name="data" rows="22" class="form-control code mb-2">{{ data|tojson(indent=2) }}</textarea>
+  <input type="hidden" name="text" value="{{ text }}">
+  <button class="btn btn-primary">반영</button>
+  <a href="{{ url_for('clients.detail', cid=c.id, tab='rule') }}" class="btn btn-link">취소</a>
+</form>
+{% endblock %}

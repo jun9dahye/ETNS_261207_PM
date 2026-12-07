@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}AI·감사 로그{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h4 class="m-0">AI 호출 · 감사 로그</h4>
+  <form method="post" action="{{ url_for('admin.backup') }}">{{ csrf() }}<button class="btn btn-sm btn-outline-secondary"><i class="bi bi-database-down"></i> 지금 DB 백업</button></form>
+</div>
+<p class="small text-muted">AI: {{ 'Claude API 사용 (' ~ model ~ ')' if ai_enabled else '미설정 — 규칙 기반 분석 사용 중 (.env의 ANTHROPIC_API_KEY)' }} · 누적 토큰 입력 {{ tok[0] or 0 }} / 출력 {{ tok[1] or 0 }}</p>
+<ul class="nav nav-tabs mb-2"><li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#ai">AI 호출 ({{ ai|length }})</a></li><li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#au">감사 로그 ({{ audit_rows|length }})</a></li></ul>
+<div class="tab-content">
+<div class="tab-pane fade show active" id="ai"><div class="card"><div class="table-responsive"><table class="table table-sm small mb-0">
+<thead><tr><th>시각</th><th>용도</th><th>대상</th><th>모델</th><th>프롬프트</th><th class="num">입력</th><th class="num">출력</th><th class="num">ms</th><th>결과</th></tr></thead><tbody>
+{% for l in ai %}<tr><td>{{ l.created_at.strftime('%m-%d %H:%M:%S') }}</td><td>{{ l.purpose }}</td><td>{{ l.ref_table or '' }} {{ l.ref_id or '' }}</td><td>{{ l.model_name }}</td><td>{{ l.prompt_version }}</td>
+<td class="num">{{ l.input_tokens or '' }}</td><td class="num">{{ l.output_tokens or '' }}</td><td class="num">{{ l.latency_ms or '' }}</td>
+<td>{% if l.success %}<span class="text-success">성공</span>{% else %}<span class="text-danger" title="{{ l.error_message }}">실패</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="9" class="text-muted">기록 없음</td></tr>{% endfor %}</tbody></table></div></div></div>
+<div class="tab-pane fade" id="au"><div class="card"><div class="table-responsive"><table class="table table-sm small mb-0">
+<thead><tr><th>시각</th><th>사용자</th><th>작업</th><th>대상</th><th>IP</th><th>변경 내용</th></tr></thead><tbody>
+{% for l in audit_rows %}<tr><td class="text-nowrap">{{ l.created_at.strftime('%m-%d %H:%M:%S') }}</td><td>{{ names.get(l.user_id, '-') }}</td><td>{{ l.action }}</td><td>{{ l.table_name or '' }} #{{ l.record_id or '' }}</td><td>{{ l.ip or '' }}</td>
+<td class="small text-truncate" style="max-width:420px" title="{{ l.after_json|tojson }}">{{ (l.after_json|tojson)[:120] if l.after_json else '' }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+{% endblock %}

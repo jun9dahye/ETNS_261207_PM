@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}시뮬레이션{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h4 class="m-0">급여·인건비 시뮬레이션</h4>
+  {% if can_edit() %}<a href="{{ url_for('simulations.new') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus"></i> 새 시뮬레이션</a>{% endif %}
+</div>
+<form id="cmp" action="{{ url_for('simulations.compare') }}" class="d-flex gap-2 mb-2">
+  <select name="client_id" class="form-select form-select-sm w-auto" onchange="location='?client_id='+this.value"><option value="">전체 고객사</option>
+    {% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if request.args.client_id == c.id|string }}>{{ c.name }}</option>{% endfor %}</select>
+  <button class="btn btn-sm btn-outline-secondary">선택 항목 비교</button>
+</form>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th></th><th>이름</th><th>고객사</th><th>기준월</th><th>방식</th><th>상태</th><th class="num">인원</th><th class="num">월 인건비 증감</th><th class="num">연간 증감</th><th class="num">증감률</th><th>생성</th></tr></thead>
+<tbody>
+{% for s in sims %}<tr>
+  <td><input type="checkbox" form="cmp" name="id" value="{{ s.id }}" class="form-check-input" {{ 'disabled' if s.status != 'DONE' }}></td>
+  <td><a href="{{ url_for('simulations.detail', sid=s.id) }}">{{ s.name }}</a></td><td>{{ s.client.name }}</td><td>{{ s.snapshot.base_month }}</td>
+  <td class="small">{{ {'raise_base':'기본급 인상','none':'조정 없음'}.get(s.scenario.strategy, '-') }}</td>
+  <td>{{ s.status }}</td><td class="num">{{ s.summary.headcount if s.summary else '' }}</td>
+  <td class="num {{ 'plus' if s.summary and s.summary.diff_cost|float > 0 }}">{{ s.summary.diff_cost|won if s.summary else '-' }}</td>
+  <td class="num">{{ s.summary.diff_cost_annual|won if s.summary else '-' }}</td><td class="num">{{ s.summary.diff_pct if s.summary else '-' }}%</td>
+  <td class="small-muted">{{ s.created_at.strftime('%Y-%m-%d %H:%M') }}</td></tr>
+{% else %}<tr><td colspan="11" class="text-muted p-3">시뮬레이션이 없습니다.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

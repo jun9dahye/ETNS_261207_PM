@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "_macros.html" import impact_badge, action_status, priority, dday, cats with context %}
+{% block title %}대시보드{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="m-0">대시보드</h4>
+  <span class="small-muted">{{ today }} 기준 · 담당 고객사 {{ clients }}곳 {% if not ai_enabled %}· <span class="text-warning">AI 키 미설정(규칙 기반 분석)</span>{% endif %}</span>
+</div>
+
+<div class="row g-3 mb-3">
+  {% set kpis = [
+    ('이번 주 신규 개정', d.new_week, url_for('laws.index'), 'primary'),
+    ('분석 대기', d.pending_analysis, url_for('laws.index', status='NEEDS_MANUAL'), 'secondary'),
+    ('검토 대기', d.pending_review, url_for('laws.index', status='ANALYZED'), 'warning'),
+    ("영향도 '상' 고객사", d.high_client_count, url_for('impacts.matrix', level='HIGH'), 'danger'),
+    ('조치 진행률', '%s%%'|format(d.progress), url_for('actions.index'), 'success'),
+    ('기한 초과 조치', d.overdue|length, url_for('actions.index', overdue=1), 'danger'),
+  ] %}
+  {% for lbl, val, link, color in kpis %}
+  <div class="col-6 col-md-4 col-xl-2">
+    <a href="{{ link }}" class="text-decoration-none text-reset">
+      <div class="card kpi p-3 h-100"><div class="lbl">{{ lbl }}</div><div class="num text-{{ color }}">{{ val }}</div>
+      {% if lbl == '조치 진행률' %}<div class="small-muted">{{ d.action_done }} / {{ d.action_total }} 완료</div>{% endif %}</div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-header">시행일 임박 개정 (30일 이내)</div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>법령</th><th>분류</th><th>시행일</th><th>영향도</th></tr></thead>
+        <tbody>
+        {% for a in d.upcoming %}
+          <tr><td><a href="{{ url_for('laws.detail', lid=a.law_change_id) }}">{{ a.law_change.law_name }}</a></td>
+              <td>{{ cats(a.categories) }}</td><td>{{ a.effective_date }} {{ dday(a.effective_date) }}</td><td>{{ impact_badge(a.impact_level) }}</td></tr>
+        {% else %}<tr><td colspan="4" class="text-muted">30일 이내 시행 예정인 승인 개정이 없습니다.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-header">카테고리별 개정 추이 (최근 6개월)</div>
+      <div class="card-body"><canvas id="trend" height="140"></canvas></div>
+    </div>
+  </div>
+
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-header text-danger">기한 초과 조치</div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>고객사</th><th>조치</th><th>담당</th><th>기한</th><th>상태</th></tr></thead>
+        <tbody>
+        {% for a in d.overdue[:10] %}
+          <tr><td>{{ a.client.name }}</td><td><a href="{{ url_for('actions.detail', aid=a.id) }}">{{ a.title }}</a></td>
+              <td>{{ a.assignee.name if a.assignee else '-' }}</td><td class="text-danger">{{ a.due_date }}</td><td>{{ action_status(a.status) }}</td></tr>
+        {% else %}<tr><td colspan="5" class="text-muted">기한 초과 조치가 없습니다.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-header">내 진행 중 조치</div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>고객사</th><th>조치</th><th>우선순위</th><th>기한</th><th>상태</th></tr></thead>
+        <tbody>
+        {% for a in d.my_actions[:10] %}
+          <tr><td>{{ a.client.name }}</td><td><a href="{{ url_for('actions.detail', aid=a.id) }}">{{ a.title }}</a></td>
+              <td>{{ priority(a.priority) }}</td><td>{{ a.due_date or '-' }} {{ dday(a.due_date) }}</td><td>{{ action_status(a.status) }}</td></tr>
+        {% else %}<tr><td colspan="5" class="text-muted">배정된 진행 중 조치가 없습니다.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </div>
+  </div>
+
+  <div class="col-xl-6">
+    <div class="card h-100"><div class="card-header">고객사별 조치 진행률</div>
+      <div class="card-body">
+      {% for name, v in d.by_client.items()|sort %}
+        {% set p = (v[0] / v[1] * 100) if v[1] else 0 %}
+        <div class="mb-2"><div class="d-flex justify-content-between small"><span>{{ name }}</span><span>{{ v[0] }}/{{ v[1] }}</span></div>
+        <div class="progress" style="height:8px"><div class="progress-bar {{ 'bg-success' if p == 100 else '' }}" style="width: {{ p }}%"></div></div></div>
+      {% else %}<span class="text-muted">조치 항목이 없습니다.</span>{% endfor %}
+      </div></div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card h-100"><div class="card-header">담당자별 조치 진행률</div>
+      <div class="card-body">
+      {% for name, v in d.by_user.items()|sort %}
+        {% set p = (v[0] / v[1] * 100) if v[1] else 0 %}
+        <div class="mb-2"><div class="d-flex justify-content-between small"><span>{{ name }}</span><span>{{ v[0] }}/{{ v[1] }}</span></div>
+        <div class="progress" style="height:8px"><div class="progress-bar bg-info" style="width: {{ p }}%"></div></div></div>
+      {% else %}<span class="text-muted">조치 항목이 없습니다.</span>{% endfor %}
+      </div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const months = {{ d.months|tojson }};
+const series = {{ d.trend_series|tojson }};
+const palette = ['#2a6fdb','#e8590c','#2f9e44','#ae3ec9','#f08c00','#0c8599','#c92a2a','#5c7cfa','#868e96','#66a80f','#495057'];
+new Chart(document.getElementById('trend'), {
+  type: 'bar',
+  data: { labels: months, datasets: Object.entries(series).map(([k, v], i) => ({ label: k, data: v, backgroundColor: palette[i % palette.length] })) },
+  options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } },
+             scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } } }
+});
+</script>
+{% endblock %}

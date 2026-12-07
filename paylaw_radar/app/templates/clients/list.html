@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import impact_badge with context %}
+{% block title %}고객사{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h4 class="m-0">고객사</h4>
+  {% if can_edit() %}<a href="{{ url_for('clients.new') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus"></i> 고객사 등록</a>{% endif %}
+</div>
+<form class="row g-2 mb-3">
+  <div class="col-md-3"><input name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="회사명·사업자번호"></div>
+  <div class="col-md-2"><input name="industry" value="{{ f.industry }}" class="form-control form-control-sm" placeholder="업종코드(KSIC) 접두어"></div>
+  <div class="col-md-2"><select name="size" class="form-select form-select-sm"><option value="">규모 전체</option>
+    <option value="S" {{ 'selected' if f.size=='S' }}>50명 미만</option><option value="M" {{ 'selected' if f.size=='M' }}>50~299명</option><option value="L" {{ 'selected' if f.size=='L' }}>300명 이상</option></select></div>
+  {% if current_user.role != 'CONSULTANT' %}
+  <div class="col-md-2"><select name="consultant" class="form-select form-select-sm"><option value="">담당자 전체</option>
+    {% for u in consultants %}<option value="{{ u.id }}" {{ 'selected' if f.consultant == u.id|string }}>{{ u.name }}</option>{% endfor %}</select></div>
+  {% endif %}
+  <div class="col-md-1"><button class="btn btn-sm btn-outline-primary w-100">검색</button></div>
+</form>
+<div class="card"><div class="table-responsive"><table class="table table-hover table-sm mb-0">
+  <thead><tr><th>회사명</th><th>사업자번호</th><th>업종</th><th class="num">상시근로자</th><th>지역</th><th>담당</th><th>ERP</th><th>최근 급여데이터</th><th>최고 영향도</th><th>상태</th></tr></thead>
+  <tbody>
+  {% for c in clients %}
+  <tr>
+    <td class="fw-semibold"><a href="{{ url_for('clients.detail', cid=c.id) }}">{{ c.name }}</a></td>
+    <td>{{ c.biz_reg_no or '-' }}</td><td>{{ c.industry_name or '' }} <span class="small-muted">{{ c.industry_code or '' }}</span></td>
+    <td class="num">{{ c.employee_count }}</td><td>{{ c.region or '' }}</td>
+    <td>{{ c.consultants|map(attribute='name')|join(', ') }}</td>
+    <td>{{ c.erp_profile.erp_vendor if c.erp_profile else '-' }}</td>
+    <td>{{ c.latest_snapshot.base_month if c.latest_snapshot else '-' }}</td>
+    <td>{{ impact_badge(levels[c.id]) }}</td><td>{{ '활성' if c.status == 'ACTIVE' else '비활성' }}</td>
+  </tr>
+  {% else %}<tr><td colspan="10" class="text-muted p-3">고객사가 없습니다.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

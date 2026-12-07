@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import impact_badge, law_status, cats, dday with context %}
+{% block title %}법령 개정{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h4 class="m-0">법령 개정 목록</h4>
+  <div>
+    {% if current_user.role != 'VIEWER' %}<a href="{{ url_for('laws.new') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus"></i> 수동 등록</a>{% endif %}
+    {% if current_user.role == 'ADMIN' %}<a href="{{ url_for('laws.sources') }}" class="btn btn-sm btn-outline-secondary">수집원 관리</a>{% endif %}
+  </div>
+</div>
+<form class="row g-2 mb-3">
+  <div class="col-md-3"><input name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="법령명·제목·본문 검색"></div>
+  <div class="col-md-2"><select name="category" class="form-select form-select-sm"><option value="">전체 분류</option>
+    {% for k, v in M.CATEGORIES.items() %}<option value="{{ k }}" {{ 'selected' if f.category == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="col-md-1"><select name="impact" class="form-select form-select-sm"><option value="">영향도</option>
+    {% for k in ['HIGH','MEDIUM','LOW'] %}<option value="{{ k }}" {{ 'selected' if f.impact == k }}>{{ M.IMPACT_LABELS[k] }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select name="status" class="form-select form-select-sm"><option value="">전체 상태</option>
+    {% for k, v in M.LAW_STATUS_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if f.status == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="col-md-3 d-flex gap-1"><input type="date" name="from" value="{{ f['from'] }}" class="form-control form-control-sm" title="시행일 From">
+    <input type="date" name="to" value="{{ f.to }}" class="form-control form-control-sm" title="시행일 To"></div>
+  <div class="col-md-1"><button class="btn btn-sm btn-outline-primary w-100">검색</button></div>
+</form>
+<div class="card"><div class="table-responsive"><table class="table table-hover table-sm mb-0">
+  <thead><tr><th>#</th><th>법령명</th><th>제목</th><th>구분</th><th>분류</th><th>영향도</th><th>시행일</th><th>상태</th><th>수집일</th></tr></thead>
+  <tbody>
+  {% for lc in items %}{% set a = lc.latest_analysis %}
+  <tr>
+    <td>{{ lc.id }}</td>
+    <td class="fw-semibold"><a href="{{ url_for('laws.detail', lid=lc.id) }}">{{ lc.law_name }}</a></td>
+    <td>{{ lc.title|truncate(60) }}</td><td>{{ lc.change_type or '-' }}</td>
+    <td>{{ cats(a.categories if a else []) }}</td><td>{{ impact_badge(a.impact_level if a else None) }}</td>
+    <td>{{ lc.effective_date or (a.effective_date if a else '') or '-' }} {{ dday(lc.effective_date or (a.effective_date if a else None)) }}</td>
+    <td>{{ law_status(lc.status) }}</td><td class="small-muted">{{ lc.collected_at.strftime('%Y-%m-%d') }}</td>
+  </tr>
+  {% else %}<tr><td colspan="9" class="text-muted p-3">조건에 맞는 개정 건이 없습니다.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}법정 파라미터{% endblock %}
+{% block content %}
+<h4>법정 파라미터 (연도별 요율·한도)</h4>
+<div class="alert alert-warning small">시뮬레이션과 영향 분석은 이 값을 사용합니다. 기본으로 들어간 값은 <b>예시 seed 값</b>이므로 반드시 최신 고시와 대조해 수정하세요. 법령 분석을 승인하면 해당 파라미터가 자동으로 추가됩니다.</div>
+<div class="card p-3 mb-3"><form method="post" class="row g-2">{{ csrf() }}
+  <div class="col-md-3"><select name="code" class="form-select form-select-sm">{% for k, (n, u) in codes.items() %}<option value="{{ k }}">{{ n }} ({{ u }})</option>{% endfor %}</select></div>
+  <div class="col-md-2"><input type="date" name="effective_from" class="form-control form-control-sm" required></div>
+  <div class="col-md-2"><input name="value" class="form-control form-control-sm" placeholder="값" required></div>
+  <div class="col-md-4"><input name="note" class="form-control form-control-sm" placeholder="근거/메모"></div>
+  <div class="col-md-1"><button class="btn btn-sm btn-primary w-100">저장</button></div>
+</form><div class="small-muted mt-1">같은 코드·적용일이 있으면 값을 덮어씁니다.</div></div>
+<div class="card"><table class="table table-sm mb-0"><thead><tr><th>항목</th><th>코드</th><th>적용일</th><th class="num">값</th><th>메모</th><th></th></tr></thead><tbody>
+{% for p in rows %}<tr><td>{{ codes.get(p.code, (p.code,''))[0] }}</td><td><code>{{ p.code }}</code></td><td>{{ p.effective_from }}</td><td class="num">{{ p.value }} {{ codes.get(p.code, ('',''))[1] }}</td>
+<td class="small">{{ p.note or '' }}</td>
+<td><form method="post" onsubmit="return confirm('삭제할까요?')">{{ csrf() }}<input type="hidden" name="delete_id" value="{{ p.id }}"><button class="btn btn-sm btn-outline-danger py-0">삭제</button></form></td></tr>
+{% endfor %}</tbody></table></div>
+{% endblock %}

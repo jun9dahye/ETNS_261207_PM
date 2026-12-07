@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}컬럼 매핑{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('clients.detail', cid=c.id) }}">{{ c.name }}</a> › 급여 데이터 업로드 › 컬럼 매핑</nav>
+<h4>컬럼 매핑 <span class="small-muted">{{ filename }} · {{ row_count }}행</span></h4>
+<form method="post" action="{{ url_for('clients.upload_import', cid=c.id) }}">{{ csrf() }}
+<input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="filename" value="{{ filename }}">
+<div class="row g-3">
+  <div class="col-lg-5"><div class="card p-3">
+    <div class="mb-3"><label class="form-label fw-semibold">기준월 *</label><input type="month" name="base_month" class="form-control" value="{{ base_month or today.strftime('%Y-%m') }}" required></div>
+    <h6>직원 정보</h6>
+    {% for k, label in fixed_labels.items() %}
+    <div class="row mb-1 align-items-center"><label class="col-5 small">{{ label }}</label><div class="col-7">
+      <select name="fixed_{{ k }}" class="form-select form-select-sm"><option value="">(없음)</option>
+      {% for h in headers %}<option {{ 'selected' if mapping.fixed[k] == h }}>{{ h }}</option>{% endfor %}</select></div></div>
+    {% endfor %}
+    <h6 class="mt-3">임금 항목</h6>
+    {% for w in c.wage_items %}
+    <div class="row mb-1 align-items-center"><label class="col-5 small">{{ w.name }} <code>{{ w.code }}</code></label><div class="col-7">
+      <select name="item_{{ w.code }}" class="form-select form-select-sm"><option value="">(없음)</option>
+      {% for h in headers %}<option {{ 'selected' if mapping['items'][w.code] == h }}>{{ h }}</option>{% endfor %}</select></div></div>
+    {% else %}<p class="text-danger small">임금 항목이 없습니다. 먼저 '임금 항목' 탭에서 등록하세요.</p>{% endfor %}
+    <label class="form-check mt-3"><input type="checkbox" class="form-check-input" name="save_mapping" value="1" checked> 이 매핑을 ERP 매핑 템플릿으로 저장</label>
+    <button class="btn btn-primary mt-3">검증 및 가져오기</button>
+  </div></div>
+  <div class="col-lg-7"><div class="card"><div class="card-header">미리보기 (상위 5행)</div>
+    <div class="table-responsive"><table class="table table-sm small mb-0"><thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in preview %}<tr>{% for v in r %}<td>{{ v if v is not none else '' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+</form>
+{% endblock %}

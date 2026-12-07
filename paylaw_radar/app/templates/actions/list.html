@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macros.html" import action_status, priority, dday with context %}
+{% block title %}조치 현황{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h4 class="m-0">조치 현황</h4>
+  <div class="d-flex gap-1">
+    <div class="btn-group btn-group-sm">
+      <a href="{{ url_for('actions.index', **dict(f, view='list')) }}" class="btn btn-outline-secondary {{ 'active' if view == 'list' }}"><i class="bi bi-list-ul"></i> 목록</a>
+      <a href="{{ url_for('actions.index', **dict(f, view='kanban')) }}" class="btn btn-outline-secondary {{ 'active' if view == 'kanban' }}"><i class="bi bi-kanban"></i> 칸반</a>
+    </div>
+    <a href="{{ url_for('actions.export', **f) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel"></i> 엑셀</a>
+    {% if can_edit() %}<a href="{{ url_for('actions.new') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus"></i> 조치 추가</a>{% endif %}
+  </div>
+</div>
+<form class="row g-2 mb-3"><input type="hidden" name="view" value="{{ view }}">
+  <div class="col-md-3"><select name="client_id" class="form-select form-select-sm"><option value="">전체 고객사</option>
+    {% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if f.client_id == c.id|string }}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select name="assignee" class="form-select form-select-sm"><option value="">전체 담당자</option><option value="me" {{ 'selected' if f.assignee == 'me' }}>나</option>
+    {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if f.assignee == u.id|string }}>{{ u.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select name="status" class="form-select form-select-sm"><option value="">전체 상태</option>
+    {% for k, v in M.ACTION_STATUS_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if f.status == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select name="priority" class="form-select form-select-sm"><option value="">우선순위</option>
+    {% for k, v in [('HIGH','높음'),('MEDIUM','보통'),('LOW','낮음')] %}<option value="{{ k }}" {{ 'selected' if f.priority == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="col-md-2 d-flex align-items-center"><label class="form-check small"><input type="checkbox" class="form-check-input" name="overdue" value="1" {{ 'checked' if f.overdue }}> 기한 초과만</label></div>
+  <div class="col-md-1"><button class="btn btn-sm btn-outline-primary w-100">검색</button></div>
+</form>
+
+{% if view == 'kanban' %}
+<div class="kanban">
+{% for st, label in M.ACTION_STATUS_LABELS.items() %}
+  <div class="col-k" data-status="{{ st }}"><div class="fw-semibold mb-2">{{ label }} <span class="badge text-bg-light">{{ items|selectattr('status','equalto',st)|list|length }}</span></div>
+  {% for a in items if a.status == st %}
+    <div class="k-card" draggable="{{ 'true' if can_edit() else 'false' }}" data-id="{{ a.id }}">
+      <div class="small-muted">{{ a.client.name }}</div>
+      <a href="{{ url_for('actions.detail', aid=a.id) }}" class="fw-semibold small">{{ a.title }}</a>
+      <div class="d-flex justify-content-between mt-1 small">{{ priority(a.priority) }}<span class="{{ 'text-danger fw-semibold' if a.is_overdue }}">{{ a.due_date or '' }}</span></div>
+      <div class="small-muted">{{ a.assignee.name if a.assignee else '미배정' }}</div>
+    </div>
+  {% endfor %}
+  </div>
+{% endfor %}
+</div>
+{% else %}
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>고객사</th><th>조치</th><th>관련 법령</th><th>담당</th><th>우선순위</th><th>기한</th><th>상태</th></tr></thead>
+<tbody>{% for a in items %}
+<tr class="{{ 'table-danger' if a.is_overdue }}"><td>{{ a.client.name }}</td><td><a href="{{ url_for('actions.detail', aid=a.id) }}">{{ a.title }}</a></td>
+<td class="small">{{ a.impact.analysis.law_change.law_name if a.impact else '-' }}</td><td>{{ a.assignee.name if a.assignee else '-' }}</td>
+<td>{{ priority(a.priority) }}</td><td>{{ a.due_date or '-' }} {% if a.status not in ('DONE','NOT_APPLICABLE') %}{{ dday(a.due_date) }}{% endif %}</td><td>{{ action_status(a.status) }}</td></tr>
+{% else %}<tr><td colspan="7" class="text-muted p-3">조치 항목이 없습니다.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if view == 'kanban' and can_edit() %}
+<script>
+let dragId = null;
+document.querySelectorAll('.k-card').forEach(c => c.addEventListener('dragstart', e => { dragId = c.dataset.id; }));
+document.querySelectorAll('.col-k').forEach(col => {
+  col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
+  col.addEventListener('dragleave', () => col.classList.remove('over'));
+  col.addEventListener('drop', async e => {
+    e.preventDefault(); col.classList.remove('over');
+    if (!dragId) return;
+    const r = await fetch(`/api/actions/${dragId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: col.dataset.status, comment: '칸반에서 상태 변경' }) });
+    if (r.ok) location.reload(); else alert('상태 변경 실패');
+  });
+});
+</script>
+{% endif %}
+{% endblock %}

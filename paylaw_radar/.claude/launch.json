@@ -1,0 +1,1 @@
+{"version":"0.0.1","configurations":[{"name":"paylaw","runtimeExecutable":"python","runtimeArgs":["run.py"],"port":5050}]}

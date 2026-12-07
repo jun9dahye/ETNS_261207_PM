@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}문서 생성{% endblock %}
+{% block content %}
+<h4>대응 문서 생성</h4>
+<div class="row g-3">
+<div class="col-xl-7">
+<form method="get" class="mb-2"><select name="client_id" class="form-select" onchange="this.form.submit()"><option value="">고객사 선택</option>
+  {% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if client and client.id == c.id }}>{{ c.name }}</option>{% endfor %}</select>
+  {% for k in ['analysis_id','simulation_id'] if request.args.get(k) %}<input type="hidden" name="{{ k }}" value="{{ request.args.get(k) }}">{% endfor %}</form>
+<form method="post" class="card p-3">{{ csrf() }}
+  <input type="hidden" name="client_id" value="{{ client.id if client else '' }}">
+  <label class="form-label">문서 유형</label>
+  <div class="mb-3">
+  {% for t in templates %}<label class="form-check"><input type="radio" class="form-check-input" name="template_id" value="{{ t.id }}" {{ 'checked' if loop.first }}> {{ t.name }} <span class="small-muted">→ {{ t.audience }}</span></label>{% endfor %}
+  </div>
+  <label class="form-label">관련 법령 개정</label>
+  <select name="analysis_id" class="form-select mb-3"><option value="">(선택 안 함)</option>
+  {% for a in analyses %}<option value="{{ a.id }}" {{ 'selected' if request.args.analysis_id == a.id|string }}>{{ a.law_change.law_name }} (시행 {{ a.effective_date or '-' }})</option>{% endfor %}</select>
+  <label class="form-label">시뮬레이션 결과 <span class="small-muted">(영향 분석 보고서·시뮬레이션 보고서에 포함)</span></label>
+  <select name="simulation_id" class="form-select mb-3"><option value="">(선택 안 함)</option>
+  {% for s in sims %}<option value="{{ s.id }}" {{ 'selected' if request.args.simulation_id == s.id|string }}>{{ s.name }} ({{ s.created_at.strftime('%Y-%m-%d') }})</option>{% endfor %}</select>
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary" {{ 'disabled' if not client }}>이 고객사 문서 생성</button>
+    <button class="btn btn-outline-primary" name="batch" value="1" onclick="return confirm('선택한 개정의 영향이 있는 모든 고객사 문서를 생성합니다.')">일괄 생성 (영향 있는 전체 고객사)</button>
+  </div>
+  {% if not client %}<p class="small text-muted mt-2 mb-0">단건 생성은 위에서 고객사를 먼저 선택하세요. 일괄 생성은 법령 개정만 선택하면 됩니다.</p>{% endif %}
+</form>
+</div>
+<div class="col-xl-5"><div class="alert alert-light border small">
+  <b>생성 방식</b>
+  <ul class="mb-0">
+    <li>템플릿 + 고객사 데이터 + 영향 분석·시뮬레이션 수치를 합쳐 초안을 만듭니다.</li>
+    <li>'영향 분석 보고서'는 대응 방안 2~3개를 {{ 'AI가 제안' if ai_enabled else '규칙 기반으로 제안(AI 키 설정 시 AI 제안)' }}합니다.</li>
+    <li>생성 후 화면에서 본문을 고치고 다시 생성할 수 있으며, 버전 이력이 남습니다.</li>
+    <li>승인 전 Word 파일에는 '초안' 표시가 들어갑니다. PDF는 인쇄 화면에서 'PDF로 저장'하세요.</li>
+  </ul></div></div>
+</div>
+{% endblock %}

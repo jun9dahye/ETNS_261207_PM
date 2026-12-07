@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}시나리오 비교{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('simulations.index') }}">시뮬레이션</a> › 시나리오 비교</nav>
+<h4>시나리오 비교</h4>
+{% if sims|length < 1 %}
+<div class="alert alert-info">비교할 완료된 시뮬레이션을 2개 이상 선택하세요.</div>
+{% else %}
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>항목</th><th class="num">현행</th>{% for s in sims %}<th class="num"><a href="{{ url_for('simulations.detail', sid=s.id) }}">{{ s.name }}</a><br><span class="small-muted">{{ s.client.name }}</span></th>{% endfor %}</tr></thead>
+<tbody>
+<tr><td>최저시급</td><td class="num">{{ sims[0].summary.params_before.MIN_WAGE_HOURLY|won }}</td>{% for s in sims %}<td class="num">{{ s.summary.params_after.MIN_WAGE_HOURLY|won }}</td>{% endfor %}</tr>
+<tr><td>대응 방식</td><td></td>{% for s in sims %}<td class="num small">{{ {'raise_base':'기본급 인상','none':'조정 없음'}.get(s.summary.strategy) }}</td>{% endfor %}</tr>
+<tr><td>기본급 조정 인원</td><td></td>{% for s in sims %}<td class="num">{{ s.summary.adjusted_count }}명</td>{% endfor %}</tr>
+{% for k, label in keys %}
+<tr class="{{ 'fw-semibold table-light' if k in ('gross','employer_cost') }}"><td>{{ label }}</td><td class="num">{{ sims[0].summary.before[k]|won }}</td>
+{% for s in sims %}<td class="num">{{ s.summary.after[k]|won }}</td>{% endfor %}</tr>
+{% endfor %}
+<tr class="table-warning fw-semibold"><td>월 인건비 증감</td><td></td>{% for s in sims %}<td class="num">{{ s.summary.diff_cost|won }} ({{ s.summary.diff_pct }}%)</td>{% endfor %}</tr>
+<tr class="table-warning fw-semibold"><td>연간 인건비 증감</td><td></td>{% for s in sims %}<td class="num">{{ s.summary.diff_cost_annual|won }}</td>{% endfor %}</tr>
+</tbody></table></div></div>
+<div class="card"><div class="card-body"><canvas id="cmp" height="90"></canvas></div></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const el = document.getElementById('cmp');
+if (el) new Chart(el, { type: 'bar',
+  data: { labels: {{ sims|map(attribute='name')|list|tojson }},
+          datasets: [{ label: '연간 인건비 증감(원)', data: {{ sims|map(attribute='summary')|map(attribute='diff_cost_annual')|map('float')|list|tojson }}, backgroundColor: '#e8590c' }] },
+  options: { plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v.toLocaleString() } } } } });
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import action_status, priority, dday, csrf with context %}
+{% block title %}{{ a.title }}{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('actions.index') }}">조치 현황</a> › <a href="{{ url_for('clients.detail', cid=a.client_id, tab='actions') }}">{{ a.client.name }}</a></nav>
+<h4 class="mb-1">{{ a.title }} {{ action_status(a.status) }} {{ priority(a.priority) }}</h4>
+<div class="small-muted mb-3">기한 {{ a.due_date or '-' }} {% if a.status not in ('DONE','NOT_APPLICABLE') %}{{ dday(a.due_date) }}{% endif %}
+  {% if a.is_overdue %}<span class="badge text-bg-danger">기한 초과</span>{% endif %} · 담당 {{ a.assignee.name if a.assignee else '미배정' }}
+  {% if a.impact %} · 관련: <a href="{{ url_for('impacts.detail', iid=a.impact.id) }}">{{ a.impact.analysis.law_change.law_name }}</a>{% endif %}
+  {% if a.completed_at %} · 완료 {{ a.completed_at.strftime('%Y-%m-%d') }}{% endif %}</div>
+<div class="row g-3">
+  <div class="col-xl-6">
+    {% if a.description %}<div class="card p-3 mb-3 prewrap">{{ a.description }}</div>{% endif %}
+    <div class="card"><div class="card-header">이력 · 코멘트</div><ul class="list-group list-group-flush">
+    {% for c in a.comments|reverse %}
+      <li class="list-group-item small"><div class="d-flex justify-content-between"><b>{{ c.user.name if c.user else '' }}</b><span class="small-muted">{{ c.created_at.strftime('%Y-%m-%d %H:%M') }}</span></div>
+        {% if c.status_to %}<div>상태: {{ M.ACTION_STATUS_LABELS.get(c.status_from) }} → <b>{{ M.ACTION_STATUS_LABELS.get(c.status_to) }}</b></div>{% endif %}
+        {% if c.body %}<div class="prewrap">{{ c.body }}</div>{% endif %}
+        {% if c.attachment_path %}<a href="{{ url_for('actions.attachment', cid=c.id) }}"><i class="bi bi-paperclip"></i> 첨부파일</a>{% endif %}</li>
+    {% else %}<li class="list-group-item text-muted small">이력이 없습니다.</li>{% endfor %}</ul></div>
+  </div>
+  {% if can_edit() %}
+  <div class="col-xl-6">
+    <form method="post" action="{{ url_for('actions.update', aid=a.id) }}" enctype="multipart/form-data" class="card p-3">{{ csrf() }}
+      <div class="row g-2">
+        <div class="col-12"><label class="form-label small">조치 내용</label><input name="title" class="form-control form-control-sm" value="{{ a.title }}"></div>
+        <div class="col-12"><label class="form-label small">설명</label><textarea name="description" rows="2" class="form-control form-control-sm">{{ a.description or '' }}</textarea></div>
+        <div class="col-md-4"><label class="form-label small">상태</label><select name="status" class="form-select form-select-sm">
+          {% for k, v in M.ACTION_STATUS_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if a.status == k }}>{{ v }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label class="form-label small">담당자</label><select name="assignee_id" class="form-select form-select-sm">
+          {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if a.assignee_id == u.id }}>{{ u.name }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label class="form-label small">우선순위</label><select name="priority" class="form-select form-select-sm">
+          {% for k, v in [('HIGH','높음'),('MEDIUM','보통'),('LOW','낮음')] %}<option value="{{ k }}" {{ 'selected' if a.priority == k }}>{{ v }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label class="form-label small">기한</label><input type="date" name="due_date" value="{{ a.due_date or '' }}" class="form-control form-control-sm"></div>
+        <div class="col-md-8"><label class="form-label small">첨부파일</label><input type="file" name="attachment" class="form-control form-control-sm"></div>
+        <div class="col-12"><label class="form-label small">코멘트</label><textarea name="comment" rows="3" class="form-control form-control-sm"></textarea></div>
+      </div>
+      <button class="btn btn-sm btn-primary mt-2">저장</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

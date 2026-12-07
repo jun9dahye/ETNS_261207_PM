@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}업로드 검증 결과{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('clients.detail', cid=c.id) }}">{{ c.name }}</a> › 업로드 검증 결과</nav>
+<h4>검증 결과</h4>
+<div class="alert alert-warning">전체 {{ total }}행 중 정상 <b>{{ ok }}</b>행, 오류 <b>{{ errors|length }}</b>건이 있습니다. 정상 행만 반영할까요?</div>
+<form method="post" action="{{ url_for('clients.upload_import', cid=c.id) }}" class="mb-3">{{ csrf() }}
+  {% for k, v in form.items() if k not in ('csrf_token', 'confirm') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <input type="hidden" name="confirm" value="1">
+  <button class="btn btn-primary" {{ 'disabled' if not ok }}>정상 행 {{ ok }}건만 반영</button>
+  <a href="{{ url_for('clients.upload', cid=c.id) }}" class="btn btn-outline-secondary">취소하고 다시 올리기</a>
+</form>
+<div class="card"><table class="table table-sm mb-0"><thead><tr><th>행</th><th>오류</th></tr></thead><tbody>
+{% for n, msg in errors[:300] %}<tr><td>{{ n }}</td><td class="text-danger">{{ msg }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, dday with context %}
+{% block title %}영향 분석{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h4 class="m-0">고객사 × 법령 영향 매트릭스</h4>
+  <div class="d-flex gap-2 align-items-center">
+    <form class="d-flex gap-1"><select name="level" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">전체 고객사</option>
+      {% for k in ['HIGH','MEDIUM','LOW'] %}<option value="{{ k }}" {{ 'selected' if level == k }}>영향도 '{{ M.IMPACT_LABELS[k] }}' 포함</option>{% endfor %}</select></form>
+    {% if can_edit() %}<form method="post" action="{{ url_for('impacts.run_all') }}">{{ csrf() }}<button class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-arrow-repeat"></i> 전체 재계산</button></form>{% endif %}
+  </div>
+</div>
+<p class="small text-muted">셀 숫자 = 영향 인원. <span class="badge lv-HIGH text-dark">상</span> <span class="badge lv-MEDIUM text-dark">중</span> <span class="badge lv-LOW text-dark">하</span> <span class="badge lv-NONE text-dark">없음</span> · 주황 점선 = 고객사 정보 변경으로 재분석 필요</p>
+{% if not analyses %}
+<div class="alert alert-info">승인된 법령 분석이 없습니다. 법령 개정 화면에서 분석 결과를 승인하면 매트릭스가 채워집니다.</div>
+{% else %}
+<div class="card"><div class="table-responsive"><table class="table table-bordered table-sm matrix mb-0">
+<thead><tr><th style="min-width:160px">고객사 \ 법령</th>
+{% for a in analyses %}<th class="small text-center" style="min-width:110px"><a href="{{ url_for('laws.detail', lid=a.law_change_id) }}">{{ a.law_change.law_name|truncate(18) }}</a><br><span class="small-muted">{{ a.effective_date or '' }}</span> {{ dday(a.effective_date) }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for c in clients %}<tr><td><a href="{{ url_for('clients.detail', cid=c.id, tab='impact') }}">{{ c.name }}</a> <span class="small-muted">{{ c.employee_count }}명</span></td>
+{% for a in analyses %}{% set ia = cells.get((c.id, a.id)) %}
+<td class="cell {{ 'lv-' ~ ia.impact_level if ia }} {{ 'stale' if ia and ia.is_stale }}">
+  {% if ia %}<a href="{{ url_for('impacts.detail', iid=ia.id) }}" class="text-dark">{{ M.IMPACT_LABELS.get(ia.impact_level) }}<br><small>{{ ia.affected_count }}명</small></a>{% else %}<span class="text-muted">-</span>{% endif %}
+</td>{% endfor %}</tr>
+{% else %}<tr><td colspan="{{ analyses|length + 1 }}" class="text-muted">조건에 맞는 고객사가 없습니다.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import doc_status, csrf with context %}
+{% block title %}{{ doc.title }}{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('documents.index') }}">문서</a> › <a href="{{ url_for('clients.detail', cid=doc.client_id) }}">{{ doc.client.name }}</a></nav>
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div><h4 class="mb-1">{{ doc.title }} {{ doc_status(doc.status) }}</h4>
+  <div class="small-muted">{{ doc.template.name if doc.template else '' }} · v{{ doc.version }} · 생성 {{ doc.created_at.strftime('%Y-%m-%d %H:%M') }}</div></div>
+  <div class="d-flex gap-1 flex-wrap">
+    <a href="{{ url_for('documents.download', did=doc.id, kind='docx') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-word"></i> Word</a>
+    {% if doc.file_xlsx %}<a href="{{ url_for('documents.download', did=doc.id, kind='xlsx') }}" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Excel</a>{% endif %}
+    <a href="{{ url_for('documents.print_view', did=doc.id) }}" target="_blank" class="btn btn-sm btn-outline-danger"><i class="bi bi-printer"></i> 인쇄 / PDF</a>
+    {% for to in transitions %}
+      <form method="post" action="{{ url_for('documents.status', did=doc.id) }}">{{ csrf() }}<input type="hidden" name="to" value="{{ to }}">
+      <button class="btn btn-sm {{ 'btn-success' if to == 'APPROVED' else 'btn-primary' if to in ('IN_REVIEW','SENT') else 'btn-outline-secondary' }}"
+        {% if to == 'SENT' %}onclick="return confirm('고객사에 발송 완료로 기록합니다. (이메일은 자동 발송되지 않습니다)')"{% endif %}>
+        {{ {'IN_REVIEW':'검토 요청','APPROVED':'승인','SENT':'발송 완료 처리','DRAFT':'초안으로 되돌리기'}[to] }}</button></form>
+    {% endfor %}
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-xl-7"><div class="card"><div class="card-body doc-view">
+    {% if doc.status not in ('APPROVED','SENT') %}<div class="alert alert-warning py-1 small">[초안] 검토 전 문서입니다.</div>{% endif %}
+    {{ html }}
+  </div></div></div>
+  <div class="col-xl-5">
+    {% if can_edit() and doc.status in ('DRAFT','IN_REVIEW') %}
+    <div class="card mb-3"><div class="card-header">본문 수정 <span class="small-muted"># 제목, ## 소제목, - 목록, | 표 | 형식</span></div>
+    <form method="post" action="{{ url_for('documents.edit', did=doc.id) }}" class="card-body">{{ csrf() }}
+      <textarea name="content" rows="24" class="form-control code">{{ doc.content }}</textarea>
+      <button class="btn btn-sm btn-primary mt-2">저장 및 파일 재생성</button>
+    </form></div>
+    {% endif %}
+    {% if doc.history %}
+    <div class="card"><div class="card-header">버전 이력</div><div class="accordion accordion-flush" id="hist">
+    {% for h in doc.history|reverse %}
+      <div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button collapsed py-2 small" data-bs-toggle="collapse" data-bs-target="#h{{ loop.index }}">v{{ h.version }} · {{ h.at }} · {{ h.by }}</button></h2>
+      <div id="h{{ loop.index }}" class="accordion-collapse collapse"><pre class="small p-2 mb-0 prewrap">{{ h.content }}</pre></div></div>
+    {% endfor %}</div></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

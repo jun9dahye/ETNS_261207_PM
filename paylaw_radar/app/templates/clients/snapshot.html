@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ c.name }} {{ s.base_month }}{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('clients.detail', cid=c.id, tab='data') }}">{{ c.name }}</a> › 급여 데이터 {{ s.base_month }}</nav>
+<h4>{{ s.base_month }} 급여 데이터 <span class="small-muted">{{ s.row_count }}명</span></h4>
+{% set codes = c.wage_items|map(attribute='code')|list %}
+<div class="card"><div class="table-responsive"><table class="table table-sm small mb-0">
+<thead><tr><th>사번</th><th>부서</th><th>직급</th><th>고용형태</th><th class="num">주근로</th>
+{% for w in c.wage_items %}<th class="num">{{ w.name }}</th>{% endfor %}<th class="num">연장h</th><th class="num">야간h</th><th class="num">휴일h</th><th class="num">부양</th></tr></thead>
+<tbody>{% for r in s.records %}<tr><td>{{ r.emp_key }}</td><td>{{ r.department or '' }}</td><td>{{ r.job_grade or '' }}</td><td>{{ r.employment_type or '' }}</td><td class="num">{{ r.weekly_hours or '' }}</td>
+{% for code in codes %}<td class="num">{{ r['items'].get(code, '')|won if r['items'].get(code) else '' }}</td>{% endfor %}
+<td class="num">{{ r.ot_hours }}</td><td class="num">{{ r.night_hours }}</td><td class="num">{{ r.holiday_hours }}</td><td class="num">{{ r.dependents }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}
